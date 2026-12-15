@@ -14,42 +14,85 @@
  * limitations under the License.
  */
 
+
 package com.example.android.marsphotos.overview
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import com.example.android.marsphotos.databinding.FragmentOverviewBinding
 
-/**
- * This fragment shows the the status of the Mars photos web services transaction.
- */
 class OverviewFragment : Fragment() {
 
     private val viewModel: OverviewViewModel by viewModels()
 
-    /**
-     * Inflates the layout with Data Binding, sets its lifecycle owner to the OverviewFragment
-     * to enable Data Binding to observe LiveData, and sets up the RecyclerView with an adapter.
-     */
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val binding = FragmentOverviewBinding.inflate(inflater)
+    ): View {
 
-        // Allows Data Binding to Observe LiveData with the lifecycle of this Fragment
-        binding.lifecycleOwner = this
+        val density = resources.displayMetrics.density
+        val padding = (16 * density).toInt()
 
-        // Giving the binding access to the OverviewViewModel
-        binding.viewModel = viewModel
+        // Main layout
+        val layout = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding, padding, padding)
+        }
 
-        // Sets the adapter of the photosGrid RecyclerView
-        binding.photosGrid.adapter = PhotoGridAdapter()
+        // API status
+        val statusText = TextView(requireContext()).apply {
+            textSize = 18f
+            text = "Loading Mars data..."
+            setPadding(0, 0, 0, padding)
+        }
 
-        return binding.root
+        // JSON display
+        val jsonText = TextView(requireContext()).apply {
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            text = "Waiting for JSON response..."
+        }
+
+        // Scrollable JSON container
+        val scrollView = ScrollView(requireContext()).apply {
+            addView(jsonText)
+        }
+
+        layout.addView(statusText)
+
+        layout.addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        // Observe API status
+        viewModel.status.observe(viewLifecycleOwner) { status ->
+            statusText.text = when (status) {
+                MarsApiStatus.LOADING -> "Loading Mars data..."
+                MarsApiStatus.DONE -> "Mars API - JSON Response"
+                MarsApiStatus.ERROR -> "Failed to load Mars data"
+                null -> "Waiting..."
+            }
+        }
+
+        // Observe JSON response
+        viewModel.json.observe(viewLifecycleOwner) { json ->
+            jsonText.text = json ?: "No JSON data available."
+        }
+
+        return layout
     }
 }

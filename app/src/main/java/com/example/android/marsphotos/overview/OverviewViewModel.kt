@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+
 package com.example.android.marsphotos.overview
 
 import androidx.lifecycle.LiveData
@@ -22,49 +23,48 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.marsphotos.network.MarsApi
 import com.example.android.marsphotos.network.MarsPhoto
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.launch
 
 enum class MarsApiStatus { LOADING, ERROR, DONE }
 
-/**
- * The [ViewModel] that is attached to the [OverviewFragment].
- */
 class OverviewViewModel : ViewModel() {
 
-    // The internal MutableLiveData that stores the status of the most recent request
     private val _status = MutableLiveData<MarsApiStatus>()
-
-    // The external immutable LiveData for the request status
     val status: LiveData<MarsApiStatus> = _status
 
-    // Internally, we use a MutableLiveData, because we will be updating the List of MarsPhoto
-    // with new values
-    private val _photos = MutableLiveData<List<MarsPhoto>>()
+    private val _json = MutableLiveData<String>()
+    val json: LiveData<String> = _json
 
-    // The external LiveData interface to the property is immutable, so only this class can modify
-    val photos: LiveData<List<MarsPhoto>> = _photos
+    private val moshi = Moshi.Builder()
+        .add(KotlinJsonAdapterFactory())
+        .build()
 
-    /**
-     * Call getMarsPhotos() on init so we can display status immediately.
-     */
+    private val listType = Types.newParameterizedType(
+        List::class.java,
+        MarsPhoto::class.java
+    )
+
+    private val jsonAdapter = moshi.adapter<List<MarsPhoto>>(listType)
+        .indent("  ")
+
     init {
         getMarsPhotos()
     }
 
-    /**
-     * Gets Mars photos information from the Mars API Retrofit service and updates the
-     * [MarsPhoto] [List] [LiveData].
-     */
     private fun getMarsPhotos() {
-
         viewModelScope.launch {
             _status.value = MarsApiStatus.LOADING
+
             try {
-                _photos.value = MarsApi.retrofitService.getPhotos()
+                val photos = MarsApi.retrofitService.getPhotos()
+                _json.value = jsonAdapter.toJson(photos)
                 _status.value = MarsApiStatus.DONE
             } catch (e: Exception) {
                 _status.value = MarsApiStatus.ERROR
-                _photos.value = listOf()
+                _json.value = "Error loading Mars data:\n${e.message}"
             }
         }
     }
